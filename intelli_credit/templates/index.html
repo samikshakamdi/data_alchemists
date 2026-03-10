@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Intelli-Credit AI App</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <!-- Import Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Import html2pdf -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"
+        integrity="sha512-GsLlZN/3F2ErC5ifS5QtgpiJtWd43JWSuIgh7mbzZ8zBps+dvLusV+eNQATqgA/HdeKFVgA5v3S/cIrLF7QnIg=="
+        crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+</head>
+
+<body>
+    <div class="dashboard-layout">
+        <!-- Sidebar containing Header and Form -->
+        <aside class="sidebar">
+            <header>
+                <h1>🏦 Intelli-Credit</h1>
+                <p>AI-Powered Corporate Decisioning</p>
+                <button id="themeToggleBtn" class="theme-toggle" aria-label="Toggle Dark Mode">
+                    🌙 Dark Mode
+                </button>
+            </header>
+
+            <section class="form-section">
+                <h2>📁 Input Documents & Info</h2>
+                <form id="analysisForm">
+                    <div class="form-group">
+                        <label for="pdfFile">Upload Annual Report (PDF)</label>
+                        <input type="file" id="pdfFile" name="file" accept="application/pdf" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="companyName">Company Name</label>
+                        <input type="text" id="companyName" name="company_name" placeholder="Enter Company Name"
+                            required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="promoterName">Promoter Name</label>
+                        <input type="text" id="promoterName" name="promoter_name" placeholder="Enter Promoter Name"
+                            required>
+                    </div>
+
+                    <hr>
+                    <h2>🧠 Qualitative Observations</h2>
+
+                    <div class="form-group">
+                        <label for="industryRisk">Industry Risk</label>
+                        <select id="industryRisk" name="industry_risk">
+                            <option value="Low">Low</option>
+                            <option value="Moderate" selected>Moderate</option>
+                            <option value="High">High</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="promoterRisk">Promoter Risk</label>
+                        <select id="promoterRisk" name="promoter_risk">
+                            <option value="Low" selected>Low</option>
+                            <option value="High">High</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="capacityUtil">Capacity Utilization (%)</label>
+                        <input type="range" id="capacityUtil" name="capacity_utilization" min="0" max="100" value="80">
+                        <span id="capacityVal">80%</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="coNotes">Credit Officer Notes</label>
+                        <textarea id="coNotes" name="co_notes" rows="3"
+                            placeholder="Enter qualitative observations"></textarea>
+                    </div>
+
+                    <div class="form-group" style="display: flex; align-items: center; gap: 10px; margin-bottom: 15px;">
+                        <input type="checkbox" id="fastMode" name="fast_mode" value="true" style="width: auto;">
+                        <label for="fastMode" style="margin-bottom: 0; font-size: 0.9rem;">⚡ Fast Mode (Skips OCR &
+                            limits pages)</label>
+                    </div>
+
+                    <button type="submit" id="submitBtn">🚀 Run AI Analysis</button>
+                </form>
+            </section>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Loading Overlay -->
+            <div id="loadingOverlay" class="hidden">
+                <div class="spinner"></div>
+                <p id="loadingText">Running AI Analysis... Please wait.</p>
+            </div>
+
+            <!-- Dashboard View Section (Hidden initially) -->
+            <section id="resultsSection" class="results-section hidden">
+                <h2 style="margin-top: 0;">📊 Analysis Dashboard</h2>
+                <hr style="margin-top: 1rem;">
+
+                <!-- Top Metrics Row -->
+                <div class="metrics-grid">
+                    <div class="metric-card">
+                        <div class="metric-title">Risk Category</div>
+                        <div class="metric-value" id="riskCategoryValue">--</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-title">AI Engine Score</div>
+                        <div class="metric-value" id="aiScoreValue">-- / 10</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-title">Suggested Limit</div>
+                        <div class="metric-value" id="suggestedLimitValue">--</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-title">Suggested Pricing</div>
+                        <div class="metric-value" id="suggestedPricingValue" style="font-size: 16px;">--</div>
+                    </div>
+                </div>
+
+                <!-- Detailed Tabs Structure -->
+                <div class="tabs">
+                    <button class="tab-btn active" data-target="tab-financials">📊 Financials & Ratios</button>
+                    <button class="tab-btn" data-target="tab-research">🔎 Agent Research</button>
+                    <button class="tab-btn" data-target="tab-score">🧠 Explainable Score</button>
+                    <button class="tab-btn" data-target="tab-cam">📄 CAM Output</button>
+                </div>
+
+                <div class="tab-content-container card">
+
+                    <!-- Tab 1: Financials -->
+                    <div id="tab-financials" class="tab-content active">
+                        <div class="split-layout">
+                            <div class="split-col">
+                                <h3>Extracted Financials</h3>
+                                <table class="data-table" id="financialsTable">
+                                    <thead>
+                                        <tr>
+                                            <th>Metric</th>
+                                            <th>Value (Rs. Cr)</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody></tbody>
+                                </table>
+                            </div>
+                            <div class="split-col">
+                                <h3>Ratio Analysis</h3>
+                                <table class="data-table" id="ratiosTable">
+                                    <thead>
+                                        <tr>
+                                            <th>Ratio</th>
+                                            <th>Value</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody></tbody>
+                                </table>
+                                <div id="redFlagsContainer" class="alert-box error hidden">
+                                    <h4>🚨 Auto-Detected Financial Red Flags:</h4>
+                                    <ul id="redFlagsList"></ul>
+                                </div>
+                                <div id="strengthsContainer" class="alert-box success hidden">
+                                    <h4>🟢 Financial Strengths:</h4>
+                                    <ul id="strengthsList"></ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tab 2: Research -->
+                    <div id="tab-research" class="tab-content">
+                        <h3>Simulated Agent Research & Sentiment</h3>
+                        <p><strong>Dynamic Sentiment Rating:</strong> <span id="sentimentScoreDynamic"></span> / 10</p>
+
+                        <div class="grid-3">
+                            <div>
+                                <h4>(🟢) Positive Signals</h4>
+                                <ul id="posSignalsList"></ul>
+                            </div>
+                            <div>
+                                <h4>(🔴) Negative Signals</h4>
+                                <ul id="negSignalsList"></ul>
+                            </div>
+                            <div>
+                                <h4>(🧠) Score Breakdown</h4>
+                                <ul id="calcBreakdownList"></ul>
+                            </div>
+                        </div>
+
+                        <hr>
+                        <h4>Simulated Headlines based on signals:</h4>
+                        <div id="headlinesList"></div>
+                    </div>
+
+                    <!-- Tab 3: Score -->
+                    <div id="tab-score" class="tab-content">
+                        <div class="split-layout">
+                            <div class="split-col">
+                                <h3>Score Composition</h3>
+                                <div class="pie-chart-placeholder" style="max-width: 400px; margin: auto;">
+                                    <canvas id="scoreChart"></canvas>
+                                </div>
+                            </div>
+                            <div class="split-col">
+                                <h3>🔍 Explainability Panel (Reason Codes)</h3>
+                                <div id="reasonCodesContainer"></div>
+
+                                <h4 style="margin-top:20px;">(Simulated Checks Passed):</h4>
+                                <ul>
+                                    <li>✅ GST 2A vs 3B match (Simulated)</li>
+                                    <li>✅ MCA Filings active status (Simulated)</li>
+                                    <li id="dynamicCapacityCheck">✅ Capacity Utils applied to qual score.</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tab 4: CAM Document -->
+                    <div id="tab-cam" class="tab-content">
+                        <h3>Export Reports</h3>
+                        <p>The Credit Appraisal Memo (CAM) is ready to be exported to Microsoft Word. You can also
+                            download a direct PDF snapshot of this dashboard.</p>
+                        <button id="downloadCamBtn" class="download-btn" style="margin-right: 15px;">📥 Download CAM
+                            Document (Word)</button>
+                        <button id="downloadDashboardPdfBtn" class="download-btn"
+                            style="background-color: var(--accent);">📊 Download Dashboard (PDF)</button>
+                    </div>
+
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="/static/script.js"></script>
+</body>
+
+</html>
